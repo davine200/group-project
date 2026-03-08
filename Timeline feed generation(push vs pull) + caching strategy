@@ -1,0 +1,161 @@
+#include <stdio.h>
+#include <string.h>
+
+#define MAX_USERS 500
+#define MAX_POSTS 1000
+#define MAX_FEED 100
+#define MAX_FOLLOWING 100
+
+// Post Structure
+typedef struct {
+    int postID;
+    int userID;
+    char content[200];
+} Post;
+
+// User Structure
+typedef struct {
+    int id;
+
+    int following[MAX_FOLLOWING];
+    int followCount;
+
+    // Cached timeline (Push Model)
+    Post feed[MAX_FEED];
+    int feedSize;
+
+} User;
+
+User users[MAX_USERS];
+Post posts[MAX_POSTS];
+
+int postCount = 0;
+int userCount = 0;
+
+
+// Initialize Users
+void initUsers(int n) {
+
+    userCount = n;
+
+    for(int i = 0; i < n; i++) {
+        users[i].id = i;
+        users[i].followCount = 0;
+        users[i].feedSize = 0;
+    }
+}
+
+
+// Follow System
+void follow(int userID, int targetID) {
+
+    if(users[userID].followCount < MAX_FOLLOWING) {
+
+        users[userID].following[users[userID].followCount++] = targetID;
+
+    }
+}
+
+
+// PUSH MODEL (Fan-out on Write)
+void pushPostToFollowers(Post p) {
+
+    for(int i = 0; i < userCount; i++) {
+
+        for(int j = 0; j < users[i].followCount; j++) {
+
+            if(users[i].following[j] == p.userID) {
+
+                if(users[i].feedSize < MAX_FEED) {
+
+                    users[i].feed[users[i].feedSize++] = p;
+
+                }
+            }
+        }
+    }
+}
+
+
+// Create Post
+void createPost(int userID, char content[]) {
+
+    if(postCount >= MAX_POSTS)
+        return;
+
+    Post p;
+
+    p.postID = postCount;
+    p.userID = userID;
+
+    strcpy(p.content, content);
+
+    posts[postCount++] = p;
+
+    // Push to followers
+    pushPostToFollowers(p);
+}
+
+
+// Show Cached Feed (Push Model)
+void showCachedFeed(int userID) {
+
+    printf("\nTimeline for User %d (Push + Cache):\n", userID);
+
+    for(int i = users[userID].feedSize - 1; i >= 0; i--) {
+
+        printf("User %d: %s\n",
+        users[userID].feed[i].userID,
+        users[userID].feed[i].content);
+
+    }
+}
+
+
+// PULL MODEL (Fan-out on Read)
+void generateFeedPull(int userID) {
+
+    printf("\nTimeline for User %d (Pull Model):\n", userID);
+
+    for(int i = postCount - 1; i >= 0; i--) {
+
+        for(int j = 0; j < users[userID].followCount; j++) {
+
+            if(posts[i].userID == users[userID].following[j]) {
+
+                printf("User %d: %s\n",
+                posts[i].userID,
+                posts[i].content);
+
+            }
+        }
+    }
+}
+
+
+// MAIN
+int main() {
+
+    // Initialize 500 users
+    initUsers(500);
+
+    // Sample follow relationships
+    follow(1,0);
+    follow(2,0);
+    follow(2,1);
+
+    // Create posts
+    createPost(0,"Hello everyone!");
+    createPost(1,"This is my first post");
+    createPost(0,"Feeling happy today");
+    createPost(1,"Wishing you a great day");
+
+    // Show Push Feed
+    showCachedFeed(1);
+    showCachedFeed(2);
+
+    // Show Pull Feed
+    generateFeedPull(2);
+
+    return 0;
+}
